@@ -562,4 +562,5 @@ test-quickts: qjs$(EXE) qjsc$(EXE)
 	sh tests/quickts/upstream_as_ts.sh
 	sh tests/quickts/bytecode_diff.sh
 	sh tests/quickts/tz.sh
+	sh tests/quickts/oom.sh
 	sh tests/quickts/corpus_parse.sh

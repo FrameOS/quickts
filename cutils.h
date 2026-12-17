@@ -322,9 +322,14 @@ void dbuf_free(DynBuf *s);
 static inline BOOL dbuf_error(DynBuf *s) {
     return s->error;
 }
+/* quickts: an error is for good. Nothing is written after it, not even what
+   would still fit: a smaller write that went through after a refused one left
+   the bytecode of a function misaligned, and it was read as opcodes and atoms
+   (no room left is what sends every put to dbuf_claim(), which refuses). */
 static inline void dbuf_set_error(DynBuf *s)
 {
     s->error = TRUE;
+    s->allocated_size = s->size;
 }
 
 #define UTF8_CHAR_LEN_MAX 6

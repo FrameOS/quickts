@@ -280,7 +280,7 @@ make test       # upstream's suite, unchanged
 make test-quickts
 ```
 
-`test-quickts` runs five things:
+`test-quickts` runs six things:
 
 - **`tests/quickts/run.py`** — self-checking `.ts` / `.tsx` files that must
   print `ok`, plus `xfail/` files that must keep failing. A `.js` case is run
@@ -293,6 +293,13 @@ make test-quickts
 - **`tz.sh`** — builds `tests/quickts/test_tz.c` twice, once with
   `CONFIG_NO_TM_GMTOFF`, and checks `getTimezoneOffset()` and the local date
   fields against libc in seven zones, summer and winter, then the hook.
+- **`oom.sh`** — builds `tests/quickts/test_oom.c` under AddressSanitizer and
+  refuses every allocation in turn while a runtime, a context and two files
+  that use a little of everything are made, compiled and run: that one alone,
+  and it with all after it (17,000 refusals, under a minute on 12 cores).
+  Whatever was refused, nothing crashes, asserts or leaks, and the runtime can
+  be freed. Upstream 2026-06-04 fails 539 of them: an embedder with a memory
+  limit was brought down by a script that did not fit.
 - **`corpus_parse.sh`** — parses a corpus and reports syntax errors by
   message. With no arguments it uses the bundled sample apps; point it at a
   real project with `$(git ls-files '*.ts' '*.tsx')`. The FrameOS repository
