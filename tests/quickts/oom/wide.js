@@ -22,4 +22,9 @@ new Function('o', 'a', 'with (o) { a = b + a; var c = () => a + b; return c() }'
 async function as(n) { try { await null; for await (const q of d.ag()) n += q; return n } catch (e) { return e } }
 as(1).then((v) => { out.push(v); globalThis.finished = true }); Promise.all([1, Promise.resolve(2), as(2)]).then((v) => out.push(v.length)); Promise.reject(new TypeError('no', { cause: 1 })).catch((e) => out.push(e.stack.length > 0));
 Object.defineProperty(globalThis, 'done', { get() { return out.length }, configurable: true }); Object.freeze(out.slice()); structured: { const o = { __proto__: { z: 1 }, get a() { return super.z }, 'b c': 1, [Symbol.iterator]: function* () { yield* out } }; out.push([...o].length, o.a); break structured }
+// Text that is not ASCII on its way to the parser, and a parse error in it.
+out.push((0, eval)("'\u00e9t\u00e9 ' + 1"), new Function("return '\u{1f600} \u0142'")().length, Symbol.for('\u00e9').description);
+try { (0, eval)("let \u00e9 = 1; let \u00e9 = 2") } catch (e) { out.push(e.name, e.stack.length > 0) }
+// Scopes inside scopes, closed over, with `arguments` and the function's own name captured from within.
+out.push((function deep(n) { const f = () => arguments.length + (() => (n ? deep(n - 1) : 0))(); { let a = 1; { let b = 2; { let c = 3; { let d = 4; { let e = 5; { let g = 6; { let h = 7; { let i = 8; return (() => a + b + c + d + e + g + h + i + f())() } } } } } } } } })(2));
 out.length;

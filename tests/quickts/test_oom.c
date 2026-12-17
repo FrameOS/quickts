@@ -136,6 +136,7 @@ static int sweep(int what, int part, int parts)
             fflush(NULL);
             pid = fork();
             if (pid == 0) {
+                alarm(60); /* a failure that is tried for ever is one too */
                 freopen("/dev/null", "w", stderr);
                 run(what, n);
                 exit(0); /* not _exit(): the leak check runs here */

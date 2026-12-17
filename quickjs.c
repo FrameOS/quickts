@@ -4559,6 +4559,7 @@ const char *JS_ToCStringLen2(JSContext *ctx, size_t *plen, JSValueConst val1, BO
         *plen = str_new->len;
     return (const char *)str_new->u.str8;
  fail:
+    JS_FreeValue(ctx, val);
     if (plen)
         *plen = 0;
     return NULL;
@@ -7575,7 +7576,7 @@ static void build_backtrace1(JSContext *ctx, JSValueConst error_obj,
         dbuf_putc(&dbuf, '\n');
         str = JS_NewString(ctx, filename);
         if (JS_IsException(str))
-            return;
+            goto done;
         /* Note: SpiderMonkey does that, could update once there is a standard */
         if (JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_fileName, str,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
@@ -7583,7 +7584,7 @@ static void build_backtrace1(JSContext *ctx, JSValueConst error_obj,
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
             JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_columnNumber, JS_NewInt32(ctx, col_num),
                                    JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0) {
-            return;
+            goto done;
         }
     }
     for(sf = ctx->rt->current_stack_frame; sf != NULL; sf = sf->prev_frame) {
@@ -7629,9 +7630,10 @@ static void build_backtrace1(JSContext *ctx, JSValueConst error_obj,
         str = JS_NULL;
     else
         str = JS_NewString(ctx, (char *)dbuf.buf);
-    dbuf_free(&dbuf);
     JS_DefinePropertyValue(ctx, error_obj, JS_ATOM_stack, str,
                            JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+ done:
+    dbuf_free(&dbuf);
 }
 
 /* quickts: 'error_obj' is often the current exception itself. Running out of
@@ -22126,6 +22128,7 @@ static const JSOpCode opcode_info[OP_COUNT + (OP_TEMP_END - OP_TEMP_START)] = {
 #endif
 
 static __exception int next_token(JSParseState *s);
+static __exception int js_check_byte_code(JSParseState *s, JSFunctionDef *fd);
 static __exception int ts_type_params(JSParseState *s);
 
 static void free_token(JSParseState *s, JSToken *token)
@@ -22777,6 +22780,10 @@ static __exception int next_token(JSParseState *s)
     if (js_check_stack_overflow(s->ctx->rt, 0)) {
         return js_parse_error(s, "stack overflow");
     }
+    /* quickts: what ran out of memory since the last token stops here, not
+       after the rest is parsed around what is missing */
+    if (s->cur_func && js_check_byte_code(s, s->cur_func))
+        return -1;
 
     free_token(s, &s->token);
 
@@ -24080,12 +24087,12 @@ static int push_scope(JSParseState *s) {
             if (fd->scopes == fd->def_scope_array) {
                 new_buf = js_realloc2(s->ctx, NULL, new_size * sizeof(*fd->scopes), &slack);
                 if (!new_buf)
-                    return -1;
+                    goto fail;
                 memcpy(new_buf, fd->scopes, fd->scope_count * sizeof(*fd->scopes));
             } else {
                 new_buf = js_realloc2(s->ctx, fd->scopes, new_size * sizeof(*fd->scopes), &slack);
                 if (!new_buf)
-                    return -1;
+                    goto fail;
             }
             new_size += slack / sizeof(*new_buf);
             fd->scopes = new_buf;
@@ -24097,6 +24104,10 @@ static int push_scope(JSParseState *s) {
         emit_op(s, OP_enter_scope);
         emit_u16(s, scope);
         return fd->scope_level = scope;
+    fail:
+        /* few callers look: next_token() stops the parser */
+        dbuf_set_error(&fd->byte_code);
+        return -1;
     }
     return 0;
 }
@@ -24117,6 +24128,8 @@ static void pop_scope(JSParseState *s) {
         /* disable scoped variables */
         JSFunctionDef *fd = s->cur_func;
         int scope = fd->scope_level;
+        if (scope < 0)
+            return; /* one that push_scope() could not add */
         emit_op(s, OP_leave_scope);
         emit_u16(s, scope);
         fd->scope_level = fd->scopes[scope].parent;
@@ -33348,7 +33361,12 @@ static int resolve_scope_var(JSContext *ctx, JSFunctionDef *s,
        which is necessarily at the top level) */
     if (!fd)
         fd = s;
-    if (var_idx < 0 && fd->is_eval) {
+    if (var_idx < 0 && !fd->is_eval) {
+        /* quickts: 'arguments' or the function's name could not be added */
+        dbuf_set_error(bc);
+        goto done;
+    }
+    if (var_idx < 0) {
         int idx1;
         for (idx1 = 0; idx1 < fd->closure_var_count; idx1++) {
             JSClosureVar *cv = &fd->closure_var[idx1];
