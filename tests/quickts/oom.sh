@@ -16,7 +16,7 @@ if ! $CC $flags -fsanitize=address -fno-omit-frame-pointer $src -lm -lpthread -l
     $CC $flags $src -lm -lpthread -ldl -o "$tmp/test_oom" || exit 1
 fi
 parts=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
-[ $# -gt 0 ] || set -- "" tests/quickts/oom/wide.js tests/quickts/oom/wide.tsx
+[ $# -gt 0 ] || set -- "" tests/quickts/oom/wide.js tests/quickts/oom/regexp.js tests/quickts/oom/wide.tsx
 fail=0
 for f in "$@"; do
     pids=""
