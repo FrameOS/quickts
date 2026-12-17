@@ -41,6 +41,18 @@ jobs:
           make test2-bootstrap
           make test2
 
+  quickts:
+    name: quickts (TypeScript, JSX, out of memory)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          make -j$(getconf _NPROCESSORS_ONLN) CONFIG_WERROR=y
+      - name: Run quickts's tests
+        run: |
+          make test-quickts
+
   linux-lto:
     name: Linux LTO
     runs-on: ubuntu-latest

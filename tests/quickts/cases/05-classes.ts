@@ -79,4 +79,29 @@ const Anon = class<T> {
 };
 assert(new Anon<number>(9).x === 9, "generic class expression");
 
+// `get`, `set` and `async` as plain member names before type parameters or an
+// optional / definite marker, where they are no accessor and no async method.
+class Store<T> {
+  set?: string;
+  async!: number;
+  items: T[] = [];
+  get<K extends keyof T>(k: K, i = 0): T[K] {
+    return this.items[i][k];
+  }
+  static async<A>(a: A): A {
+    return a;
+  }
+  static set<A>(a: A): A[] {
+    return [a];
+  }
+  get size(): number {
+    return this.items.length;
+  }
+}
+const store = new Store<{ a: number }>();
+store.items.push({ a: 4 });
+assert(store.get("a") === 4 && store.size === 1, "generic method called get");
+assert(Store.async(5) === 5 && Store.set(6)[0] === 6, "generic methods called async and set");
+assert({ get<A>(a: A): A { return a; } }.get(7) === 7, "generic get in an object literal");
+
 console.log("ok");
